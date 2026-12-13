@@ -123,21 +123,59 @@ if (orderForm) {
     }
     const message = makeOrderMessage();
     const method = orderForm.querySelector('input[name="Способ связи"]:checked').value;
-    if (method === 'SMS') {
-      statusNode.textContent = 'Открываем SMS с подготовленной заявкой. Проверьте текст и нажмите «Отправить» в приложении сообщений.';
-      statusNode.dataset.state = 'success'; statusNode.hidden = false;
-      const separator = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? '&' : '?';
-      window.location.href = `sms:+375292230700${separator}body=${encodeURIComponent(message)}`;
-    } else {
-      statusNode.textContent = 'Готовим текст заявки и открываем Telegram. Вставьте скопированный текст в чат и отправьте его.';
-      statusNode.dataset.state = 'success'; statusNode.hidden = false;
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    statusNode.replaceChildren();
+    statusNode.dataset.state = 'success';
+    statusNode.hidden = false;
+
+    const intro = document.createElement('p');
+    intro.className = 'send-result-text';
+    intro.textContent = method === 'SMS'
+      ? (isMobile ? 'Заявка подготовлена. Нажмите «Открыть SMS», проверьте текст и отправьте сообщение.' : 'Заявка подготовлена. На этом компьютере SMS-приложение может быть недоступно, поэтому страница не будет перенаправлять вас на пустой экран.')
+      : 'Заявка подготовлена. Скопируйте её и откройте Telegram — останется вставить текст в чат и отправить.';
+    statusNode.appendChild(intro);
+
+    const actions = document.createElement('div');
+    actions.className = 'send-result-actions';
+    const copyButton = document.createElement('button');
+    copyButton.type = 'button';
+    copyButton.className = 'send-result-button';
+    copyButton.textContent = 'Скопировать заявку';
+    copyButton.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(message);
+        copyButton.textContent = 'Скопировано ✓';
       } catch (error) {
-        window.prompt('Скопируйте текст заявки и отправьте его в Telegram:', message);
+        window.prompt('Скопируйте текст заявки:', message);
       }
-      window.location.href = 'https://t.me/K_kiryha';
+    });
+    actions.appendChild(copyButton);
+
+    const telegramLink = document.createElement('a');
+    telegramLink.className = 'send-result-link';
+    telegramLink.href = 'https://t.me/K_kiryha';
+    telegramLink.target = '_blank';
+    telegramLink.rel = 'noopener noreferrer';
+    telegramLink.textContent = 'Открыть Telegram ↗';
+    actions.appendChild(telegramLink);
+
+    if (isMobile) {
+      const separator = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? '&' : '?';
+      const smsLink = document.createElement('a');
+      smsLink.className = 'send-result-link';
+      smsLink.href = `sms:+375292230700${separator}body=${encodeURIComponent(message)}`;
+      smsLink.textContent = 'Открыть SMS ↗';
+      if (method === 'SMS') smsLink.classList.add('is-primary');
+      actions.appendChild(smsLink);
+    } else {
+      const phoneLink = document.createElement('a');
+      phoneLink.className = 'send-result-link';
+      phoneLink.href = 'tel:+375292230700';
+      phoneLink.textContent = 'Позвонить: +375 29 223-07-00';
+      actions.appendChild(phoneLink);
     }
+    if (method === 'Telegram') telegramLink.classList.add('is-primary');
+    statusNode.appendChild(actions);
   });
   // Если клиент пришёл из калькулятора на странице услуг, переносим его выбор в заказ.
   const params = new URLSearchParams(window.location.search);
